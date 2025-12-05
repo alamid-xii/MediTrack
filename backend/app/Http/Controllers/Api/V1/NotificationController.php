@@ -13,10 +13,10 @@ class NotificationController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct()
-    {
-        $this->authorizeResource(Notification::class, 'notification');
-    }
+    // public function __construct()
+    // {
+    //     $this->authorizeResource(Notification::class, 'notification');
+    // }
 
     public function index(Request $request)
     {

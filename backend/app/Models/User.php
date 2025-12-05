@@ -9,7 +9,24 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $email
+ * @property string|null $phone
+ * @property \Illuminate\Support\Carbon|null $date_of_birth
+ * @property bool $is_active
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read Patient|null $patient
+ * @property-read \Illuminate\Database\Eloquent\Collection|\Spatie\Permission\Models\Role[] $roles
+ * @method \Illuminate\Database\Eloquent\Builder load($relations)
+ * @method \Illuminate\Database\Eloquent\Builder with($relations)
+ * @method bool save(array $options = [])
+ * @method static \Illuminate\Database\Eloquent\Builder create(array $attributes = [])
+ * @method \Illuminate\Database\Eloquent\Relations\HasOne patient()
+ * @method \Illuminate\Database\Eloquent\Relations\BelongsToMany roles()
+ */
 class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable, HasRoles;
@@ -26,6 +43,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at',
         'last_login_at',
         'last_login_ip',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -40,6 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'last_login_at' => 'datetime',
         'date_of_birth' => 'date',
         'emergency_contact' => 'array',
+        'is_active' => 'boolean',
     ];
 
     protected $appends = [
@@ -90,17 +109,23 @@ class User extends Authenticatable implements MustVerifyEmail
     // Scopes
     public function scopeClinicians($query)
     {
-        return $query->role('clinician');
+        return $query->whereHas('roles', function ($q) {
+            $q->where('name', 'clinician');
+        });
     }
 
     public function scopePatients($query)
     {
-        return $query->role('patient');
+        return $query->whereHas('roles', function ($q) {
+            $q->where('name', 'patient');
+        });
     }
 
     public function scopeAdmins($query)
     {
-        return $query->role('admin');
+        return $query->whereHas('roles', function ($q) {
+            $q->where('name', 'admin');
+        });
     }
 
     // Helpers

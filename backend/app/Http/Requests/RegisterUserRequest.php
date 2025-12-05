@@ -29,15 +29,12 @@ class RegisterUserRequest extends FormRequest
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'phone' => 'required|string|max:20',
             'date_of_birth' => 'required|date|before:today',
-            'address' => 'required|string|max:500',
             
             // Patient data
             'student_number' => 'required|string|unique:patients,student_number',
+            'program' => 'required|string|max:255',
             
-            // Emergency contact
-            'emergency_contact.name' => 'required|string|max:255',
-            'emergency_contact.relationship' => 'required|string|max:100',
-            'emergency_contact.phone' => 'required|string|max:20',
+            // (emergency contact removed from signup; collect later)
         ];
     }
 
@@ -61,20 +58,15 @@ class RegisterUserRequest extends FormRequest
             
             'phone.required' => 'Phone number is required',
             'phone.max' => 'Phone number must not exceed 20 characters',
-            
+
             'date_of_birth.required' => 'Date of birth is required',
             'date_of_birth.date' => 'Please provide a valid date of birth',
             'date_of_birth.before' => 'Date of birth must be in the past',
-            
-            'address.required' => 'Address is required',
-            'address.max' => 'Address must not exceed 500 characters',
-            
+
             'student_number.required' => 'Student number is required',
             'student_number.unique' => 'This student number is already registered',
-            
-            'emergency_contact.name.required' => 'Emergency contact name is required',
-            'emergency_contact.relationship.required' => 'Emergency contact relationship is required',
-            'emergency_contact.phone.required' => 'Emergency contact phone number is required',
+            'program.required' => 'Program is required',
+            'program.max' => 'Program must not exceed 255 characters',
         ];
     }
 
@@ -91,28 +83,13 @@ class RegisterUserRequest extends FormRequest
             'password' => 'password',
             'phone' => 'phone number',
             'date_of_birth' => 'date of birth',
-            'address' => 'address',
             'student_number' => 'student number',
-            'emergency_contact.name' => 'emergency contact name',
-            'emergency_contact.relationship' => 'emergency contact relationship',
-            'emergency_contact.phone' => 'emergency contact phone',
+            'program' => 'program',
         ];
     }
 
     /**
      * Prepare the data for validation.
      */
-    protected function prepareForValidation()
-    {
-        // Ensure emergency contact data is properly formatted
-        if ($this->has('emergency_contact') && is_array($this->emergency_contact)) {
-            $this->merge([
-                'emergency_contact' => array_merge([
-                    'name' => $this->emergency_contact['name'] ?? '',
-                    'relationship' => $this->emergency_contact['relationship'] ?? '',
-                    'phone' => $this->emergency_contact['phone'] ?? '',
-                ])
-            ]);
-        }
-    }
+    // No prepareForValidation needed for removed emergency contact fields
 }

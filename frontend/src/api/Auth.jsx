@@ -24,3 +24,11 @@ export const forgotPassword = async (email) => {
 export const resetPassword = async (data) => {
     return api.post('/api/auth/reset-password', data);
 }
+
+export const updateProfile = async (data) => {
+    return api.put('/api/auth/user', data);
+}
+
+export const changePassword = async (data) => {
+    return api.post('/api/auth/user/change-password', data);
+}

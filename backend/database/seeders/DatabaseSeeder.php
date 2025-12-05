@@ -10,31 +10,17 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Create Roles
-        $adminRole = Role::create(['name' => 'admin']);
-        $clinicianRole = Role::create(['name' => 'clinician']);
-        $patientRole = Role::create(['name' => 'patient']);
+        // Create Roles (idempotent)
+        $adminRole = Role::firstOrCreate(['name' => 'admin']);
+        $clinicianRole = Role::firstOrCreate(['name' => 'clinician']);
+        $patientRole = Role::firstOrCreate(['name' => 'patient']);
 
-        // Create Admin User
-        $admin = User::create([
-            'name' => 'System Admin',
-            'email' => 'admin@msu.edu.ph',
-            'password' => bcrypt('admin123'),
-            'email_verified_at' => now(),
-        ]);
-        $admin->assignRole('admin');
+        $this->command->info('Default roles created!');
 
-        // Create Sample Clinician
-        $clinician = User::create([
-            'name' => 'Dr. Maria Santos',
-            'email' => 'nurse@msu.edu.ph',
-            'password' => bcrypt('nurse123'),
-            'email_verified_at' => now(),
-        ]);
-        $clinician->assignRole('clinician');
-
-        $this->command->info('Default roles and users created!');
-        $this->command->info('Admin: admin@msu.edu.ph / admin123');
-        $this->command->info('Clinician: nurse@msu.edu.ph / nurse123');
+        // Ensure test accounts for local development
+        $this->call(TestAccountsSeeder::class);
+        
+        // Seed medical certificate reasons
+        $this->call(MedcertReasonSeeder::class);
     }
 }

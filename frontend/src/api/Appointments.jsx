@@ -29,6 +29,10 @@ export const confirmAppointment = async (id) => {
     return api.post(`/api/appointments/${id}/confirm`);
 };
 
+export const rejectAppointment = async (id, reason) => {
+    return api.post(`/api/appointments/${id}/reject`, { rejection_reason: reason });
+};
+
 export const getAppointmentCalendar = async (params = {}) => {
     return api.get('/api/appointments/calendar', { params });
 };

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Mail, CheckCircle } from 'lucide-react';
 
 export const VerifyEmail = () => {
-  const { user } = useAuth();
+  const { user, isAdmin, isClinician, isPatient } = useAuth();
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center">
@@ -41,7 +41,7 @@ export const VerifyEmail = () => {
             <Button variant="outline" className="flex-1">
               Resend Email
             </Button>
-            <Link to={user?.role ? `/${user.role}/dashboard` : '/'} className="flex-1">
+            <Link to={isAdmin ? '/admin/dashboard' : isClinician ? '/clinician/dashboard' : isPatient ? '/patient/dashboard' : '/'} className="flex-1">
               <Button className="w-full">Continue to Dashboard</Button>
             </Link>
           </div>

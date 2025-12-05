@@ -1,149 +1,298 @@
-// Dashboard.jsx
-import React from 'react';
+// Dashboard.jsx - Clinician Dashboard with Real Data
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { Calendar, Users, ClipboardList, Clock, AlertCircle } from 'lucide-react';
+import { Calendar, Users, ClipboardList, Clock, Loader2, TrendingUp } from 'lucide-react';
+import { getClinicianStats } from '../../api/ClinicianDashboard';
+import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export const ClinicianDashboard = () => {
-  const todayAppointments = [
-    { id: 1, time: '09:00 AM', patient: 'John Smith', type: 'Consultation', status: 'upcoming' },
-    { id: 2, time: '10:30 AM', patient: 'Emily Chen', type: 'Follow-up', status: 'upcoming' },
-    { id: 3, time: '02:00 PM', patient: 'Michael Brown', type: 'Check-up', status: 'upcoming' },
-    { id: 4, time: '03:30 PM', patient: 'Sarah Davis', type: 'Consultation', status: 'upcoming' },
-  ];
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState(null);
+  const [todaySchedule, setTodaySchedule] = useState([]);
+  const [pendingCerts, setPendingCerts] = useState([]);
+  const [weeklyTrends, setWeeklyTrends] = useState([]);
 
-  const pendingRequests = [
-    { id: 1, patient: 'Anna Wilson', type: 'Prescription Refill', submitted: '2 hours ago' },
-    { id: 2, patient: 'David Lee', type: 'Medical Certificate', submitted: '5 hours ago' },
-    { id: 3, patient: 'Maria Garcia', type: 'Lab Results Review', submitted: '1 day ago' },
-  ];
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
 
-  const stats = [
-    { title: "Today's Appointments", value: '8', icon: Calendar, color: 'text-blue-600' },
-    { title: 'Active Patients', value: '42', icon: Users, color: 'text-green-600' },
-    { title: 'Pending Requests', value: '15', icon: ClipboardList, color: 'text-orange-600' },
-    { title: 'Avg. Wait Time', value: '12m', icon: Clock, color: 'text-purple-600' },
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      const response = await getClinicianStats();
+      const data = response.data.data;
+
+      setStats(data.stats);
+      setTodaySchedule(data.todaySchedule || []);
+      setPendingCerts(data.pendingCerts || []);
+      setWeeklyTrends(data.weeklyTrends || []);
+    } catch (err) {
+      console.error('Failed to load dashboard data:', err);
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusBadgeVariant = (status) => {
+    switch (status?.toLowerCase()) {
+      case 'completed':
+        return 'bg-green-100 text-green-800 border-green-300';
+      case 'cancelled':
+        return 'bg-red-100 text-red-800 border-red-300';
+      case 'scheduled':
+        return 'bg-blue-100 text-blue-800 border-blue-300';
+      case 'confirmed':
+        return 'bg-purple-100 text-purple-800 border-purple-300';
+      default:
+        return 'bg-gray-100 text-gray-800 border-gray-300';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-12 h-12 animate-spin text-[#009DD1]" />
+          <p className="text-[#01377D]">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const statCards = [
+    { 
+      title: "Today's Appointments", 
+      value: stats?.todayAppointments || 0, 
+      icon: Calendar, 
+      color: 'text-blue-600',
+      bgColor: 'bg-blue-50'
+    },
+    { 
+      title: 'Upcoming (7 days)', 
+      value: stats?.upcomingAppointments || 0, 
+      icon: TrendingUp, 
+      color: 'text-green-600',
+      bgColor: 'bg-green-50'
+    },
+    { 
+      title: 'Total Patients', 
+      value: stats?.totalPatients || 0, 
+      icon: Users, 
+      color: 'text-purple-600',
+      bgColor: 'bg-purple-50'
+    },
+    { 
+      title: 'Pending MedCerts', 
+      value: stats?.pendingMedCerts || 0, 
+      icon: ClipboardList, 
+      color: 'text-orange-600',
+      bgColor: 'bg-orange-50'
+    },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl text-black">Clinician Dashboard</h1>
-        <p className="text-gray-600 mt-2">Welcome back! Here's your overview for today.</p>
+        <h1 className="text-3xl font-bold text-[#01377D]">Clinician Dashboard</h1>
+        <p className="text-[#009DD1] mt-2">Welcome back! Here's your overview for today.</p>
       </div>
 
       {/* Stats Grid */}
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => {
+        {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
-            <Card className="bg-white" key={stat.title}>
+            <Card className="border-[#97E7F5] shadow-sm bg-white" key={stat.title}>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm">{stat.title}</CardTitle>
-                <Icon className={`w-5 h-5 ${stat.color}`} />
+                <CardTitle className="text-sm text-[#01377D]">{stat.title}</CardTitle>
+                <div className={`p-2 rounded-lg ${stat.bgColor}`}>
+                  <Icon className={`w-5 h-5 ${stat.color}`} />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl">{stat.value}</div>
+                <div className="text-2xl font-bold text-[#01377D]">{stat.value}</div>
               </CardContent>
             </Card>
           );
         })}
       </div>
 
+      {/* Weekly Trends Chart */}
+      {weeklyTrends.length > 0 && (
+        <Card className="border-[#97E7F5] shadow-sm bg-white">
+          <CardHeader>
+            <CardTitle className="text-[#01377D]">Weekly Appointment Trends</CardTitle>
+            <CardDescription className="text-[#009DD1]">Appointments over the last 7 days</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={weeklyTrends}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="day" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="appointments" fill="#009DD1" />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Today's Schedule */}
-        <Card className="bg-white">
+        <Card className="border-[#97E7F5] shadow-sm bg-white">
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
-                <CardTitle>Today's Schedule</CardTitle>
-                <CardDescription>Your appointments for November 14, 2025</CardDescription>
+                <CardTitle className="text-[#01377D]">Today's Schedule</CardTitle>
+                <CardDescription className="text-[#009DD1]">
+                  {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                </CardDescription>
               </div>
-              <Button size="sm">View All</Button>
+              <Button 
+                size="sm" 
+                onClick={() => navigate('/clinician/schedule')}
+                className="bg-[#009DD1] hover:bg-[#01377D] text-white"
+              >
+                View All
+              </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {todayAppointments.map((appointment) => (
-                <div key={appointment.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-blue-100 text-blue-700 px-3 py-1 rounded text-sm">
-                      {appointment.time}
+            {todaySchedule.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <Calendar className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                <p>No appointments scheduled for today</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {todaySchedule.map((appointment) => (
+                  <div key={appointment.id} className="flex items-center justify-between p-3 border border-[#97E7F5] rounded-lg hover:bg-blue-50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-blue-100 text-[#009DD1] px-3 py-1 rounded text-sm font-medium">
+                        {appointment.time}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-[#01377D]">{appointment.patient}</p>
+                        <p className="text-xs text-gray-500">{appointment.type}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm text-gray-900">{appointment.patient}</p>
-                      <p className="text-xs text-gray-500">{appointment.type}</p>
-                    </div>
+                    <Badge variant="outline" className={getStatusBadgeVariant(appointment.status)}>
+                      {appointment.status}
+                    </Badge>
                   </div>
-                  <Badge variant="outline">Upcoming</Badge>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Pending Requests */}
-        <Card className="bg-white">
+        {/* Pending MedCert Requests */}
+        <Card className="border-[#97E7F5] shadow-sm bg-white">
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
-                <CardTitle className="flex items-center gap-2">
-                  Pending Requests
-                  <Badge variant="destructive" className="rounded-full">3</Badge>
+                <CardTitle className="flex items-center gap-2 text-[#01377D]">
+                  Pending MedCert Requests
+                  {stats?.pendingMedCerts > 0 && (
+                    <Badge variant="destructive" className="rounded-full">
+                      {stats.pendingMedCerts}
+                    </Badge>
+                  )}
                 </CardTitle>
-                <CardDescription>Requests requiring your attention</CardDescription>
+                <CardDescription className="text-[#009DD1]">Requests requiring your approval</CardDescription>
               </div>
-              <Button size="sm">View All</Button>
+              <Button 
+                size="sm" 
+                onClick={() => navigate('/clinician/requests')}
+                className="bg-[#009DD1] hover:bg-[#01377D] text-white"
+              >
+                View All
+              </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {pendingRequests.map((request) => (
-                <div key={request.id} className="flex items-start gap-3 p-3 border rounded-lg hover:bg-gray-50">
-                  <AlertCircle className="w-5 h-5 text-orange-600 mt-0.5" />
-                  <div className="flex-1">
-                    <p className="text-sm text-gray-900">{request.patient}</p>
-                    <p className="text-xs text-gray-600 mt-0.5">{request.type}</p>
-                    <p className="text-xs text-gray-500 mt-1">{request.submitted}</p>
+            {pendingCerts.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <ClipboardList className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                <p>No pending medical certificate requests</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {pendingCerts.map((request) => (
+                  <div key={request.id} className="flex items-center justify-between p-3 border border-[#97E7F5] rounded-lg hover:bg-orange-50 transition-colors">
+                    <div>
+                      <p className="text-sm font-medium text-[#01377D]">{request.patient}</p>
+                      <p className="text-xs text-gray-500 truncate max-w-xs">{request.type} - {request.purpose}</p>
+                      <p className="text-xs text-orange-600 mt-1">{request.submitted}</p>
+                    </div>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => navigate('/clinician/requests')}
+                      className="border-[#009DD1] text-[#009DD1] hover:bg-blue-50"
+                    >
+                      Review
+                    </Button>
                   </div>
-                  <Button size="sm" variant="outline">Review</Button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
       {/* Quick Actions */}
-      <Card className="bg-white">
+      <Card className="border-[#97E7F5] shadow-sm bg-white">
         <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
+          <CardTitle className="text-[#01377D]">Quick Actions</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid md:grid-cols-4 gap-4">
-            <Button variant="outline" className="h-20">
+            <Button 
+              variant="outline" 
+              className="h-20 border-[#97E7F5] hover:bg-blue-50"
+              onClick={() => navigate('/clinician/patients')}
+            >
               <div className="flex flex-col items-center gap-2">
-                <Users className="w-5 h-5" />
-                <span className="text-sm">View Patients</span>
+                <Users className="w-5 h-5 text-[#009DD1]" />
+                <span className="text-sm text-[#01377D]">View Patients</span>
               </div>
             </Button>
-            <Button variant="outline" className="h-20">
+            <Button 
+              variant="outline" 
+              className="h-20 border-[#97E7F5] hover:bg-blue-50"
+              onClick={() => navigate('/clinician/schedule')}
+            >
               <div className="flex flex-col items-center gap-2">
-                <Calendar className="w-5 h-5" />
-                <span className="text-sm">Schedule</span>
+                <Calendar className="w-5 h-5 text-[#009DD1]" />
+                <span className="text-sm text-[#01377D]">Schedule</span>
               </div>
             </Button>
-            <Button variant="outline" className="h-20">
+            <Button 
+              variant="outline" 
+              className="h-20 border-[#97E7F5] hover:bg-blue-50"
+              onClick={() => navigate('/clinician/requests')}
+            >
               <div className="flex flex-col items-center gap-2">
-                <ClipboardList className="w-5 h-5" />
-                <span className="text-sm">Requests</span>
+                <ClipboardList className="w-5 h-5 text-[#009DD1]" />
+                <span className="text-sm text-[#01377D]">MedCert Requests</span>
               </div>
             </Button>
-            <Button variant="outline" className="h-20">
+            <Button 
+              variant="outline" 
+              className="h-20 border-[#97E7F5] hover:bg-blue-50"
+              onClick={loadDashboardData}
+            >
               <div className="flex flex-col items-center gap-2">
-                <Clock className="w-5 h-5" />
-                <span className="text-sm">History</span>
+                <Clock className="w-5 h-5 text-[#009DD1]" />
+                <span className="text-sm text-[#01377D]">Refresh</span>
               </div>
             </Button>
           </div>

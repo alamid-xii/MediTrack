@@ -5,10 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Storage;
 use App\Events\MedCertApproved;
 use App\Events\MedCertRejected;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class MedCert extends Model
 {
@@ -23,11 +21,12 @@ class MedCert extends Model
         'start_date',
         'end_date',
         'duration_days',
-        'medical_reason',
+        'purpose',
         'recommendations',
         'status',
         'rejection_reason',
         'approved_at',
+        'pickup_date',
         'revoked_at',
         'pdf_path',
         'verification_hash',
@@ -40,6 +39,7 @@ class MedCert extends Model
         'start_date' => 'date',
         'end_date' => 'date',
         'approved_at' => 'datetime',
+        'pickup_date' => 'date',
         'revoked_at' => 'datetime',
         'verified_at' => 'datetime',
         'is_verified' => 'boolean',
@@ -61,17 +61,22 @@ class MedCert extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    // Append calculated attributes (but don't auto-evaluate them)
+    protected $appends = [];
+
     // Accessors
     public function getIsActiveAttribute()
     {
         return $this->status === 'approved' && 
+               $this->start_date && 
+               $this->end_date &&
                $this->start_date <= today() && 
                $this->end_date >= today();
     }
 
     public function getIsExpiredAttribute()
     {
-        return $this->end_date->isPast();
+        return $this->end_date && $this->end_date->isPast();
     }
 
     public function getVerificationUrlAttribute()
@@ -98,12 +103,10 @@ class MedCert extends Model
             'status' => 'approved',
             'approved_by' => $approver->id,
             'approved_at' => now(),
+            'pickup_date' => $data['pickup_date'] ?? null,
             'recommendations' => $data['recommendations'] ?? $this->recommendations,
             'verification_hash' => $this->generateVerificationHash(),
         ]);
-
-        $this->generatePdf();
-        $this->generateQrCode();
 
         // Trigger approval notification
         event(new MedCertApproved($this));
@@ -118,31 +121,6 @@ class MedCert extends Model
 
         // Trigger rejection notification
         event(new MedCertRejected($this));
-    }
-
-    protected function generatePdf()
-    {
-        $pdf = app('dompdf.wrapper');
-        $pdf->loadView('med-certs.pdf', ['medCert' => $this]);
-
-        $filename = "med-certs/{$this->id}/certificate-{$this->certificate_number}.pdf";
-        Storage::put($filename, $pdf->output());
-
-        $this->update(['pdf_path' => $filename]);
-    }
-
-    protected function generateQrCode()
-    {
-        // Implementation for QR code generation
-        // You can use a package like simplesoftwareio/simple-qrcode
-        $qrCode = QrCode::format('png')
-                         ->size(200)
-                         ->generate($this->verification_url);
-
-        $filename = "med-certs/{$this->id}/qr-{$this->certificate_number}.png";
-        Storage::put($filename, $qrCode);
-
-        $this->update(['qr_code_path' => $filename]);
     }
 
     // Scopes

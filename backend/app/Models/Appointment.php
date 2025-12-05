@@ -24,6 +24,7 @@ class Appointment extends Model
         'cancellation_reason',
         'reminder_sent_24h',
         'reminder_sent_1h',
+        'appointment_type_id',
     ];
 
     protected $casts = [
@@ -31,6 +32,7 @@ class Appointment extends Model
         'end_time' => 'datetime',
         'reminder_sent_24h' => 'boolean',
         'reminder_sent_1h' => 'boolean',
+        'appointment_type_id' => 'integer',
     ];
 
     // Relationships
@@ -42,6 +44,11 @@ class Appointment extends Model
     public function clinician()
     {
         return $this->belongsTo(User::class, 'clinician_id');
+    }
+
+    public function appointmentType()
+    {
+        return $this->belongsTo(AppointmentType::class);
     }
 
     // Accessors

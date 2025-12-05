@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../../components/ui/card";
-import { Activity } from "lucide-react";
+import { Activity, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 export const Signup = () => {
@@ -23,88 +23,107 @@ export const Signup = () => {
     phone: "",
     student_number: "",
     date_of_birth: "",
-    address: "",
-    emergency_contact: {
-      name: "",
-      relationship: "",
-      phone: "",
-    },
+    program: "",
   });
 
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { signup } = useAuth();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
-    if (name.startsWith("emergency_")) {
-      const field = name.replace("emergency_", "");
-      setFormData((prev) => ({
-        ...prev,
-        emergency_contact: {
-          ...prev.emergency_contact,
-          [field]: value,
-        },
-      }));
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        [name]: value,
-      }));
-    }
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-      if (formData.password !== formData.password_confirmation) {
-    toast.error('Passwords do not match');
-    return;
-  }
+    if (formData.password !== formData.password_confirmation) {
+      toast.error('Passwords do not match');
+      return;
+    }
 
-  if (formData.password.length < 8) {
-    toast.error('Password must be at least 8 characters');
-    return;
-  }
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters');
+      return;
+    }
 
-  // Validate required fields
-  if (!formData.student_number) {
-    toast.error('Student number is required');
-    return;
-  }
+    if (!formData.student_number) {
+      toast.error('Student number is required');
+      return;
+    }
 
-  if (!formData.emergency_contact.name || !formData.emergency_contact.relationship || !formData.emergency_contact.phone) {
-    toast.error('All emergency contact fields are required');
-    return;
-  }
+    setLoading(true);
 
-  try {
-    await signup(formData);
-    toast.success('Account created successfully!');
-    navigate('/dashboard');
-  } catch (error) {
-    toast.error(error.message || 'Signup failed. Please try again.');
-  }
-};
+    try {
+      const result = await signup(formData);
+      
+      if (result.success) {
+        toast.success('Account created successfully! Please login to continue.');
+        navigate('/auth/login');
+      } else {
+        toast.error('Registration failed. Please try again.');
+      }
+    } catch (error) {
+      toast.error(error.message || 'Signup failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center p-4">
-      <Card className="w-full max-w-2xl">
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <header className="bg-[#01377D] shadow-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <Link to="/" className="flex items-center gap-2">
+              <Activity className="w-8 h-8 text-[#d2ffb6]" />
+              <span className="text-xl font-bold text-white">MediTrack</span>
+            </Link>
+
+            {/* Auth Buttons */}
+            <div className="flex items-center gap-3">
+              <Link
+                to="/auth/login"
+                className="px-4 py-2 text-[#97E7F5] hover:text-[#d2ffb6] font-medium transition-all duration-300 hover:scale-105"
+              >
+                Login
+              </Link>
+              <Link
+                to="/auth/signup"
+                className="px-6 py-2 bg-[#26B170] text-white rounded-full font-semibold hover:bg-[#d2ffb6] hover:text-[#26B170] transition-all duration-300 hover:scale-105"
+              >
+                Sign Up
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="min-h-[80vh] flex items-center justify-center p-4 py-12">
+        <Card className="w-full max-w-2xl border-[#97E7F5] shadow-sm bg-white">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <Activity className="w-12 h-12 text-green-600" />
-            <h className="text-4xl">MediTrack</h>
+            <h1 className="text-4xl">MediTrack</h1>
           </div>
-          <CardTitle>Create Account</CardTitle>
-          <CardDescription>Join University Clinic System</CardDescription>
+          <CardTitle className="text-[#01377D] font-semibold">Create Account</CardTitle>
+          <CardDescription className="text-[#009DD1]">Join University Clinic System</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Personal Information */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
+                <Label htmlFor="name" className="text-[#01377D]">Full Name *</Label>
                 <Input
                   id="name"
                   name="name"
@@ -113,11 +132,12 @@ export const Signup = () => {
                   value={formData.name}
                   onChange={handleChange}
                   required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email *</Label>
+                <Label htmlFor="email" className="text-[#01377D]">Email *</Label>
                 <Input
                   id="email"
                   name="email"
@@ -126,13 +146,14 @@ export const Signup = () => {
                   value={formData.email}
                   onChange={handleChange}
                   required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number *</Label>
+                <Label htmlFor="phone" className="text-[#01377D]">Phone Number *</Label>
                 <Input
                   id="phone"
                   name="phone"
@@ -141,11 +162,12 @@ export const Signup = () => {
                   value={formData.phone}
                   onChange={handleChange}
                   required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="student_number">Student Number *</Label>
+                <Label htmlFor="student_number" className="text-[#01377D]">Student Number *</Label>
                 <Input
                   id="student_number"
                   name="student_number"
@@ -154,13 +176,28 @@ export const Signup = () => {
                   value={formData.student_number}
                   onChange={handleChange}
                   required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="date_of_birth">Date of Birth *</Label>
+                <Label htmlFor="program" className="text-[#01377D]">Program *</Label>
+                <Input
+                  id="program"
+                  name="program"
+                  type="text"
+                  placeholder="e.g. BS Nursing"
+                  value={formData.program || ''}
+                  onChange={handleChange}
+                  required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="date_of_birth" className="text-[#01377D]">Date of Birth *</Label>
                 <Input
                   id="date_of_birth"
                   name="date_of_birth"
@@ -168,101 +205,64 @@ export const Signup = () => {
                   value={formData.date_of_birth}
                   onChange={handleChange}
                   required
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="address">Address *</Label>
-                <Input
-                  id="address"
-                  name="address"
-                  type="text"
-                  placeholder="123 Campus Drive, University City"
-                  value={formData.address}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
             </div>
-
-            {/* Emergency Contact */}
-            <div className="border-t pt-6">
-              <h3 className="text-lg font-semibold mb-4">
-                Emergency Contact Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_name">Contact Name *</Label>
-                  <Input
-                    id="emergency_name"
-                    name="emergency_name"
-                    type="text"
-                    placeholder="Jane Doe"
-                    value={formData.emergency_contact.name}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_relationship">Relationship *</Label>
-                  <Input
-                    id="emergency_relationship"
-                    name="emergency_relationship"
-                    type="text"
-                    placeholder="Parent"
-                    value={formData.emergency_contact.relationship}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="emergency_phone">Contact Phone *</Label>
-                  <Input
-                    id="emergency_phone"
-                    name="emergency_phone"
-                    type="tel"
-                    placeholder="+1234567891"
-                    value={formData.emergency_contact.phone}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
+            
 
             {/* Password Section */}
             <div className="border-t pt-6">
-              <h3 className="text-lg font-semibold mb-4">Account Security</h3>
+              <h3 className="text-lg font-semibold mb-4 text-[#01377D]">Account Security</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password *</Label>
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                  />
+                  <Label htmlFor="password" className="text-[#01377D]">Password *</Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={formData.password}
+                      onChange={handleChange}
+                      required
+                      className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1] pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#009DD1]"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                   <p className="text-xs text-gray-500">Minimum 8 characters</p>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="password_confirmation">
+                  <Label htmlFor="password_confirmation" className="text-[#01377D]">
                     Confirm Password *
                   </Label>
-                  <Input
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    type="password"
-                    placeholder="••••••••"
-                    value={formData.password_confirmation}
-                    onChange={handleChange}
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password_confirmation"
+                      name="password_confirmation"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={formData.password_confirmation}
+                      onChange={handleChange}
+                      required
+                      className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1] pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#009DD1]"
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -272,8 +272,9 @@ export const Signup = () => {
                 type="submit"
                 className="text-amber-50 bg-green-600 transition-transform duration-300 hover:scale-105 hover:bg-green-700"
                 size="lg"
+                disabled={loading}
               >
-                Create Account
+                {loading ? 'Creating Account...' : 'Create Account'}
               </Button>
             </div>
 
@@ -286,6 +287,35 @@ export const Signup = () => {
           </form>
         </CardContent>
       </Card>
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-[#01377D] text-white py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <Activity className="w-8 h-8 text-[#d2ffb6]" />
+                <span className="text-xl font-bold">MediTrack</span>
+              </div>
+              <p className="text-[#97E7F5]">
+                Modern healthcare management system for better patient care and clinic operations.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-semibold mb-4">Contact</h3>
+              <ul className="space-y-2 text-[#97E7F5]">
+                <li>University Health Center</li>
+                <li>clinic@university.edu</li>
+                <li>(123) 456-7890</li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-[#009DD1] mt-8 pt-8 text-center text-[#97E7F5]">
+            <p>© 2025 MediTrack. All rights reserved.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

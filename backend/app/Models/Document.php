@@ -13,6 +13,7 @@ class Document extends Model
 
     protected $fillable = [
         'patient_id',
+        'document_type_id',
         'name',
         'file_name',
         'mime_type',
@@ -46,6 +47,11 @@ class Document extends Model
     public function uploader()
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function documentType()
+    {
+        return $this->belongsTo(DocumentType::class);
     }
 
     // Accessors

@@ -16,10 +16,10 @@ class StoreMedCertRequest extends FormRequest
     {
         return [
             'patient_id' => 'required_if:user_role,admin|exists:patients,id',
-            'type' => 'required|in:sick_leave,fitness_clearance,medical_excuse,vaccination,other',
-            'start_date' => 'required|date|after_or_equal:today',
+            'type' => 'required|string|max:255',
+            'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'medical_reason' => 'required|string|max:1000',
+            'purpose' => 'required|string|max:1000',
             'recommendations' => 'nullable|string|max:1000',
         ];
     }

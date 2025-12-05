@@ -20,24 +20,31 @@ use App\Events\MedCertRejected;
 class MedCertController extends Controller
 {
     use AuthorizesRequests;
-    public function __construct()
-    {
-        $this->authorizeResource(MedCert::class, 'med_cert');
-    }
+    // public function __construct()
+    // {
+    //     $this->authorizeResource(MedCert::class, 'med_cert');
+    // }
 
     public function index(Request $request)
     {
         $query = MedCert::with(['patient.user', 'requester', 'approver']);
 
+        // Filter by patient_id if provided
+        if ($request->has('patient_id')) {
+            $query->where('patient_id', $request->patient_id);
+        }
+
         // Apply filters based on user role
         if ($request->user()->isPatient()) {
-            $query->where('patient_id', $request->user()->patient->id);
+            $patient = $request->user()->patient;
+            if (!$patient) {
+                // Patient user has no linked patient record
+                return response()->json(['data' => []]);
+            }
+            $query->where('patient_id', $patient->id);
         } elseif ($request->user()->isClinician() && !$request->user()->isAdmin()) {
-            // Clinicians can see medcerts they requested or need to approve
-            $query->where(function ($q) use ($request) {
-                $q->where('requested_by', $request->user()->id)
-                  ->orWhere('status', 'pending');
-            });
+            // Clinicians can see all medcerts (to manage the full workflow: pending, approved, rejected, completed, no-show)
+            // No additional filtering needed - they have access to all
         }
 
         // Status filter
@@ -70,7 +77,11 @@ class MedCertController extends Controller
 
             // Set patient_id and requested_by for patient users
             if ($request->user()->isPatient()) {
-                $validated['patient_id'] = $request->user()->patient->id;
+                $patient = $request->user()->patient;
+                if (!$patient) {
+                    return response()->json(['message' => 'Patient profile not found'], Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
+                $validated['patient_id'] = $patient->id;
                 $validated['requested_by'] = $request->user()->id;
             }
 
@@ -145,11 +156,13 @@ class MedCertController extends Controller
 
         $request->validate([
             'recommendations' => 'nullable|string|max:1000',
+            'pickup_date' => 'nullable|date|after_or_equal:today',
         ]);
 
         DB::transaction(function () use ($request, $medCert) {
             $medCert->approve($request->user(), [
                 'recommendations' => $request->recommendations,
+                'pickup_date' => $request->pickup_date,
             ]);
 
             // Dispatch the approved event
@@ -189,6 +202,54 @@ class MedCertController extends Controller
                     'reason' => $request->reason
                 ])
                 ->log('medcert_rejected');
+        });
+
+        return response()->json($medCert->load(['patient.user', 'requester', 'approver']));
+    }
+
+    public function markNoShow(Request $request, MedCert $medCert)
+    {
+        $this->authorize('markNoShow', $medCert);
+
+        if ($medCert->status !== 'approved') {
+            return response()->json(['message' => 'Only approved certificates can be marked as no-show'], 422);
+        }
+
+        DB::transaction(function () use ($request, $medCert) {
+            $medCert->update([
+                'status' => 'no-show',
+            ]);
+
+            // Audit log
+            activity()
+                ->causedBy($request->user())
+                ->performedOn($medCert)
+                ->withProperties(['ip' => $request->ip()])
+                ->log('medcert_marked_no_show');
+        });
+
+        return response()->json($medCert->load(['patient.user', 'requester', 'approver']));
+    }
+
+    public function markCompleted(Request $request, MedCert $medCert)
+    {
+        $this->authorize('markCompleted', $medCert);
+
+        if ($medCert->status !== 'approved') {
+            return response()->json(['message' => 'Only approved certificates can be marked as completed'], 422);
+        }
+
+        DB::transaction(function () use ($request, $medCert) {
+            $medCert->update([
+                'status' => 'completed',
+            ]);
+
+            // Audit log
+            activity()
+                ->causedBy($request->user())
+                ->performedOn($medCert)
+                ->withProperties(['ip' => $request->ip()])
+                ->log('medcert_marked_completed');
         });
 
         return response()->json($medCert->load(['patient.user', 'requester', 'approver']));

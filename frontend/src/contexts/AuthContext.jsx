@@ -1,6 +1,7 @@
 // src/contexts/AuthContext.jsx
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { register, login as loginAPI, logout as logoutAPI, getUser } from '../api/Auth'; // Import your API functions
+import api from '../api/axios';
+import { register, login as loginAPI, logout as logoutAPI, getUser, updateProfile as updateProfileAPI, changePassword as changePasswordAPI } from '../api/Auth'; // Import your API functions
 import toast from 'react-hot-toast';
 
 const AuthContext = createContext();
@@ -8,42 +9,51 @@ const AuthContext = createContext();
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    checkAuth();
-  }, []);
+    if (!authChecked) {
+      checkAuth();
+    }
+  }, [authChecked]);
 
   const checkAuth = async () => {
+    // Don't re-check if we already have a valid user in this session
+    if (user && user.role) {
+      setLoading(false);
+      setAuthChecked(true);
+      return;
+    }
+
     try {
-      const token = localStorage.getItem('auth_token');
-      if (token) {
-        const response = await getUser();
-        setUser(response.data);
+      const response = await getUser();
+
+      // Normalize user payload from backend responses
+      const userData = response.data.data?.user || response.data.data || response.data.user || response.data;
+
+      if (!userData || !userData.role) {
+        setUser(null);
+      } else {
+        setUser(userData);
       }
     } catch (error) {
-      console.error('Auth check failed:', error);
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('user');
+      // Not authenticated - keep user as null
+      if (error?.response?.status !== 401) {
+        console.error('❌ Auth check failed:', error?.response?.status);
+      }
+      setUser(null);
     } finally {
       setLoading(false);
+      setAuthChecked(true);
     }
   };
 
-  const signup = async (userData) => {
+  const signup = async (formData) => {
   try {
-    const response = await register(userData);
-    const { user: userDataFromResponse } = response.data;
-    
-    // No localStorage needed - token is handled securely via HttpOnly cookies
-    setUser(userDataFromResponse); // Just set the user in state
-    
-    return { success: true, data: userDataFromResponse };
+    const response = await register(formData);
+    return { success: true };
   } catch (error) {
-    console.log('Full error object:', error);
-    console.log('Error response:', error.response);
-    console.log('Error data:', error.response?.data);
-    console.log('Error status:', error.response?.status);
-    
+    // Build a helpful error message for the caller
     let errorMessage = 'Registration failed';
     
     if (error.response) {
@@ -75,35 +85,22 @@ export function AuthProvider({ children }) {
 
 const login = async (credentials) => {
   try {
+    setLoading(true);
     const response = await loginAPI(credentials);
-    
-    // Log the exact response structure
-    console.log('🔍 FULL API RESPONSE:', response);
-    console.log('📊 Response data structure:', response.data);
-    console.log('🗂️ Data keys:', Object.keys(response.data));
-    
-    // Try to extract user data from different possible structures
-    let userData = null;
-    
-    if (response.data.data && response.data.data.user) {
-      userData = response.data.data.user;
-    } else if (response.data.user) {
-      userData = response.data.user;
-    } else if (response.data.data) {
-      userData = response.data.data;
-    }
-    
-    console.log('👤 Extracted user data:', userData);
-    
+
+    // Backend sends: { success: true, message: 'Authenticated', data: { user: {...} } }
+    const userData = response.data.data?.user || response.data.data || response.data.user || response.data;
+
     setUser(userData);
-    
-    toast.success('Welcome back!');
+    setAuthChecked(true);
+
     return { success: true, data: userData };
   } catch (error) {
-    console.error('Login error:', error);
-    const message = error.response?.data?.message || 'Login failed';
-    toast.error(message);
+    console.error('❌ AUTH: Login error:', error);
+    const message = error.response?.data?.message || error.response?.data?.error || 'Login failed';
     return { success: false, error: message };
+  } finally {
+    setLoading(false);
   }
 };
 
@@ -113,22 +110,48 @@ const login = async (credentials) => {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('user');
+      // Do not touch localStorage for auth; session is cookie-based.
       setUser(null);
       toast.success('Logged out successfully');
+    }
+  };
+
+  const updateProfile = async (payload) => {
+    try {
+      const response = await updateProfileAPI(payload);
+      const userData = response.data.data?.user || response.data.user || response.data;
+      if (userData) setUser(userData);
+      return response;
+    } catch (error) {
+      console.error('Profile update failed:', error);
+      const message = error.response?.data?.message || 'Failed to update profile';
+      throw new Error(message);
+    }
+  };
+
+  const changePassword = async (payload) => {
+    try {
+      const response = await changePasswordAPI(payload);
+      return response;
+    } catch (error) {
+      console.error('Change password failed:', error);
+      const message = error.response?.data?.message || 'Failed to change password';
+      throw new Error(message);
     }
   };
 
   const value = {
     user,
     login,
-    signup, // Make sure this is included
+    signup,
     logout,
+    checkAuth,
     loading,
-    isPatient: user?.roles?.some(role => role.name === 'patient'),
-    isClinician: user?.roles?.some(role => ['clinician', 'admin'].includes(role.name)),
-    isAdmin: user?.roles?.some(role => role.name === 'admin'),
+    updateProfile,
+    changePassword,
+    isPatient: user?.role === 'patient' || user?.roles?.some?.(r => r.name === 'patient'),
+    isClinician: user?.role === 'clinician' || user?.roles?.some?.(r => ['clinician', 'admin'].includes(r.name)),
+    isAdmin: user?.role === 'admin' || user?.roles?.some?.(r => r.name === 'admin'),
   };
 
   return (

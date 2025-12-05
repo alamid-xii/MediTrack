@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import {
   LayoutDashboard,
   Users,
@@ -17,17 +18,23 @@ import {
   FileCheck,
   Menu,
   X,
+  Shield,
+  FileBadge,
+  FileEdit,
+  Search,
+  Bell,
 } from 'lucide-react';
 
 export const Layout = ({ children }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, loading, isAdmin, isClinician, isPatient } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    // Open modal confirmation instead of toast
+    setLogoutDialogOpen(true);
   };
 
   const handleProfileClick = () => {
@@ -38,35 +45,36 @@ export const Layout = ({ children }) => {
   const getNavItems = () => {
     if (!user) return [];
 
-    switch (user.role) {
-      case 'admin':
-        return [
-          { path: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { path: '/admin/manage-users', label: 'Manage Users', icon: Users },
-          { path: '/admin/reports', label: 'Reports', icon: FileText },
-          { path: '/admin/settings', label: 'Settings', icon: Settings },
-        ];
-      case 'clinician':
-        return [
-          { path: '/clinician/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { path: '/clinician/patients', label: 'Patient List', icon: Users },
-          { path: '/clinician/schedule', label: 'Schedule', icon: Calendar },
-          { path: '/clinician/requests', label: 'Request Management', icon: ClipboardList },
-        ];
-      case 'patient':
-        return [
-          { path: '/patient/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { path: '/patient/appointment', label: 'Appointments', icon: Calendar },
-          { path: '/patient/records', label: 'Records', icon: FileText },
-          { path: '/patient/request-certificate', label: 'Request Certificate', icon: FileCheck },
-          { path: '/patient/upload-document', label: 'Upload Document', icon: Upload },
-        ];
-      default:
-        return [];
+    if (isAdmin) {
+      return [
+        { path: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { path: '/admin/appointments', label: 'Appointments', icon: Calendar },
+        { path: '/admin/medcerts', label: 'MedCerts', icon: FileBadge },
+        { path: '/admin/manage-users', label: 'Manage Users', icon: Users },
+        { path: '/admin/audit-logs', label: 'Audit Logs', icon: Shield },
+        { path: '/admin/reports', label: 'Reports', icon: FileText },
+        { path: '/admin/settings', label: 'Settings', icon: Settings },
+      ];
+    } else if (isClinician) {
+      return [
+        { path: '/clinician/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { path: '/clinician/patients', label: 'Patient List', icon: Users },
+        { path: '/clinician/schedule', label: 'Schedule', icon: Calendar },
+        { path: '/clinician/requests', label: 'Request Management', icon: ClipboardList },
+        { path: '/clinician/documents', label: 'Documents', icon: FileText },
+      ];
+    } else if (isPatient) {
+      return [
+        { path: '/patient/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { path: '/patient/appointment', label: 'Appointments', icon: Calendar },
+        { path: '/patient/request-certificate', label: 'Request Certificate', icon: FileCheck },
+        { path: '/patient/upload-document', label: 'Upload Document', icon: Upload },
+        { path: '/patient/records', label: 'Records', icon: FileText },
+      ];
+    } else {
+      return [];
     }
-  };
-
-  const navItems = getNavItems();
+  };  const navItems = getNavItems();
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
@@ -80,7 +88,7 @@ export const Layout = ({ children }) => {
 
       {/* Sidebar - FIXED: Changed lg:static to lg:fixed */}
       <div className={`
-        fixed inset-y-0 left-0 z-50 w-64 bg-white  border-r-2 border-green-950 
+        fixed inset-y-0 left-0 z-50 w-64 bg-blue-200  border-r-2 border-blue-950 
         transform transition-transform duration-300 ease-in-out 
         lg:translate-x-0 lg:fixed lg:inset-0
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -89,7 +97,7 @@ export const Layout = ({ children }) => {
           {/* Sidebar Header */}
           <div className="flex-shrink-0 flex items-center justify-between h-16 px-4 border-b border-gray-200">
             <div className="flex items-center gap-2">
-              <Activity className="w-8 h-8 text-green-600" />
+              <Activity className="w-8 h-8 text-blue-600" />
               <span className="text-xl font-semibold text-gray-900">MediTrack</span>
             </div>
             <Button
@@ -103,26 +111,38 @@ export const Layout = ({ children }) => {
           </div>
 
           {/* User Info - MADE CLICKABLE */}
-          {user && (
-            <div 
-              className="flex-shrink-0 p-4 border-b border-gray-200 cursor-pointer hover:bg-green-50 transition-colors "
-              onClick={handleProfileClick}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                  <UserCircle className="w-6 h-6 text-green-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{user.name}</p>
-                  <p className="text-xs text-gray-500 capitalize">{user.role}</p>
+          {loading ? (
+            <div className="flex-shrink-0 p-4 border-b border-gray-200">
+              <div className="flex items-center gap-3 animate-pulse">
+                <div className="w-10 h-10 bg-gray-200 rounded-full"></div>
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
                 </div>
               </div>
             </div>
-          )}
+          ) : user ? (
+            <div 
+              className="flex-shrink-0 p-4 border-b border-gray-200 cursor-pointer hover:bg-blue-50 transition-colors "
+              onClick={handleProfileClick}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                  <UserCircle className="w-6 h-6 text-blue-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">{user.name}</p>
+                  <p className="text-xs text-gray-500 capitalize">
+                    {isAdmin ? 'Admin' : isClinician ? 'Clinician' : isPatient ? 'Patient' : 'User'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           {/* Navigation */}
           {user && navItems.length > 0 && (
-            <nav className="flex-1 px-4 py-4 space-y-2 overflow-y-auto">
+            <nav className="flex-1 px-4 py-4 space-y-2 overflow-y-auto text-lg">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = location.pathname === item.path;
@@ -134,9 +154,9 @@ export const Layout = ({ children }) => {
                   >
                     <Button
                       variant={isActive ? 'default' : 'ghost'}
-                      className={`w-full justify-start gap-3 transition-transform duration-300 hover:scale-110 ${
+                      className={`w-full text-sm justify-start gap-3 transition-transform duration-300 hover:scale-110 ${
                         isActive 
-                          ? 'bg-green-100 text-green-900 border-green-200' 
+                          ? 'bg-[#01377D] text-white' 
                           : 'hover:bg-gray-100'
                       }`}
                     >
@@ -151,7 +171,11 @@ export const Layout = ({ children }) => {
 
           {/* Sidebar Footer */}
           <div className="flex-shrink-0 p-4 border-t border-gray-200">
-            {user ? (
+            {loading ? (
+              <div className="animate-pulse space-y-2">
+                <div className="h-10 bg-gray-200 rounded"></div>
+              </div>
+            ) : user ? (
               <Button
                 variant="outline"
                 className="w-full justify-start gap-3 text-red-600 hover:text-red-700 hover:bg-red-50"
@@ -177,6 +201,35 @@ export const Layout = ({ children }) => {
           </div>
         </div>
       </div>
+
+        {/* Logout Confirmation Dialog */}
+        <Dialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>
+          <DialogContent className="max-w-md bg-white">
+            <DialogHeader>
+              <DialogTitle className="text-red-600">Confirm Logout</DialogTitle>
+              <DialogDescription>Are you sure you want to log out of your account?</DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setLogoutDialogOpen(false)}>Cancel</Button>
+              <Button
+                className="bg-red-600 text-white"
+                onClick={async () => {
+                  try {
+                    await logout();
+                    setLogoutDialogOpen(false);
+                    navigate('/auth/login');
+                  } catch (e) {
+                    // Let logout handle errors; close dialog anyway
+                    setLogoutDialogOpen(false);
+                  }
+                }}
+              >
+                Logout
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
       {/* Main Content Area - FIXED: Added lg:ml-64 for fixed sidebar */}
       <div className="flex-1 flex flex-col min-w-0 lg:ml-64 ">

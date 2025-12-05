@@ -5,154 +5,192 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
-import { Activity } from 'lucide-react';
-import { toast } from 'sonner';
-import api from '../../api/axios';
+import { Activity, Eye, EyeOff } from 'lucide-react';
 
 export const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { login, user } = useAuth();
+  const [errorMessage, setErrorMessage] = useState('');
+  const { login, isAdmin, isClinician, isPatient } = useAuth();
   const navigate = useNavigate();
-
-  const ensureCsrfToken = async () => {
-    try {
-      await api.get('/sanctum/csrf-cookie');
-      return true;
-    } catch (error) {
-      console.error('Failed to get CSRF token:', error);
-      throw new Error('Failed to initialize security token');
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    // Clear any previous error messages
+    setErrorMessage('');
+    
     if (!email || !password) {
-      toast.error('Please fill in all fields');
+      setErrorMessage('Please fill in all fields');
       return;
     }
 
     setLoading(true);
 
     try {
-      // Step 1: Ensure CSRF token
-      await ensureCsrfToken();
-      
-      // Step 2: Attempt login
-      console.log('🚀 Attempting login...');
       const result = await login({ email, password });
-      
-      console.log('✅ Login result:', result);
-      
       if (result.success) {
-        toast.success('Login successful!');
-        
-        // Detailed debugging
-        console.log('🔍 Full result data:', result.data);
-        console.log('🎯 User role from result:', result.data?.role);
-        console.log('📋 All keys in result.data:', Object.keys(result.data || {}));
-        
-        // Try immediate navigation first
-        if (result.data && result.data.role) {
-          console.log('📍 Navigating immediately with role:', result.data.role);
-          navigateBasedOnRole(result.data.role);
-          return;
+        const returnedUser = result.data;
+
+        // If backend returned a user object, use it directly to decide where to go.
+        // This avoids timing issues where context-derived booleans may not be updated yet.
+        if (returnedUser) {
+          navigateBasedOnRole(returnedUser);
+        } else {
+          // Small delay to allow AuthContext to update before navigation
+          setTimeout(() => {
+            navigateBasedOnRole();
+          }, 100);
         }
-        
-        // If no role in result, wait for context and try again
-        console.log('⏳ No role in result, waiting for context update...');
-        setTimeout(() => {
-          console.log('🔄 Context user after timeout:', user);
-          console.log('🎯 Context user role:', user?.role);
-          
-          if (user && user.role) {
-            console.log('📍 Navigating with context role:', user.role);
-            navigateBasedOnRole(user.role);
-          } else {
-            console.log('❌ Still no role found, trying fallback navigation');
-            // Fallback: try to navigate to patient dashboard directly
-            console.log('🔄 Navigating to /patient/dashboard as fallback');
-            navigate('/patient/dashboard');
-          }
-        }, 200);
-        
       } else {
-        console.log('❌ Login failed:', result.error);
-        toast.error(result.error || 'Login failed');
+        setErrorMessage(result.error || 'Login failed');
       }
     } catch (error) {
-      console.error('💥 Login error:', error);
-      toast.error('Login failed. Please try again.');
+      console.error('❌ LOGIN: Login error:', error);
+      setErrorMessage('Login failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const navigateBasedOnRole = (role) => {
-    console.log(`🎯 navigateBasedOnRole called with: "${role}"`);
-    
-    let targetRoute = '/';
-    switch (role) {
-      case 'admin':
-        targetRoute = '/admin/dashboard';
-        break;
-      case 'clinician':
-        targetRoute = '/clinician/dashboard';
-        break;
-      case 'patient':
-        targetRoute = '/patient/dashboard';
-        break;
-      default:
-        targetRoute = '/';
-        console.log('❌ Unknown role:', role);
+  const navigateBasedOnRole = (returnedUser) => {
+    // decide role-based navigation
+
+    // Determine roles from returned user when available, otherwise use context booleans
+    let isAdminLocal = false;
+    let isClinicianLocal = false;
+    let isPatientLocal = false;
+
+    if (returnedUser) {
+      // returnedUser may have `roles` (array) or `role` (string)
+      const roleNames = [];
+      if (Array.isArray(returnedUser.roles)) {
+        returnedUser.roles.forEach(r => {
+          if (r && r.name) roleNames.push(r.name);
+        });
+      }
+      if (returnedUser.role && typeof returnedUser.role === 'string') {
+        roleNames.push(returnedUser.role);
+      }
+
+      isAdminLocal = roleNames.includes('admin');
+      isClinicianLocal = roleNames.includes('clinician') || isAdminLocal;
+      isPatientLocal = roleNames.includes('patient');
+    } else {
+      isAdminLocal = !!isAdmin;
+      isClinicianLocal = !!isClinician;
+      isPatientLocal = !!isPatient;
     }
-    
-    console.log(`📍 Navigating to: ${targetRoute}`);
-    navigate(targetRoute);
+
+    if (isAdminLocal) {
+      navigate('/admin/dashboard');
+    } else if (isClinicianLocal) {
+      navigate('/clinician/dashboard');
+    } else if (isPatientLocal) {
+      navigate('/patient/dashboard');
+    } else {
+      navigate('/');
+    }
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
-      <Card className="w-full max-w-md bg-white">
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <header className="bg-[#01377D] shadow-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <Link to="/" className="flex items-center gap-2">
+              <Activity className="w-8 h-8 text-[#d2ffb6]" />
+              <span className="text-xl font-bold text-white">MediTrack</span>
+            </Link>
+
+            {/* Auth Buttons */}
+            <div className="flex items-center gap-3">
+              <Link
+                to="/auth/login"
+                className="px-4 py-2 text-[#97E7F5] hover:text-[#d2ffb6] font-medium transition-all duration-300 hover:scale-105"
+              >
+                Login
+              </Link>
+              <Link
+                to="/auth/signup"
+                className="px-6 py-2 bg-[#26B170] text-white rounded-full font-semibold hover:bg-[#d2ffb6] hover:text-[#26B170] transition-all duration-300 hover:scale-105"
+              >
+                Sign Up
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="min-h-[80vh] flex items-center justify-center py-12">
+        <Card className="w-full max-w-md border-[#97E7F5] shadow-sm bg-white">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <Activity className="w-12 h-12 text-green-600" />
+            <h1 className="text-4xl">MediTrack</h1>
           </div>
-          <CardTitle>Login</CardTitle>
-          <CardDescription>Access your MediTrack account</CardDescription>
+          <CardTitle className="text-[#01377D] font-semibold">Login</CardTitle>
+          <CardDescription className="text-[#009DD1]">Access your MediTrack account</CardDescription>
         </CardHeader>
+        
+        {errorMessage && (
+          <div className="px-6 py-3 bg-red-50 border border-red-200 rounded-md mx-6 mb-4">
+            <p className="text-sm text-red-600 font-light">{errorMessage}</p>
+          </div>
+        )}
+        
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email" className="text-[#01377D]">Email</Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="you@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMessage) setErrorMessage('');
+                }}
                 required
                 disabled={loading}
+                className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1]"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={loading}
-              />
+              <Label htmlFor="password" className="text-[#01377D]">Password</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  required
+                  disabled={loading}
+                  className="border-[#97E7F5] focus:border-[#009DD1] focus:ring-[#009DD1] pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#009DD1]"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="text-right">
-              <Link to="/auth/forgot-password" className="text-sm text-green-600 hover:underline">
+              <Link to="/auth/forgot-password" className="text-sm text-[#009DD1] hover:underline">
                 Forgot password?
               </Link>
             </div>
@@ -160,7 +198,7 @@ export const Login = () => {
             <div className="text-center">
               <Button 
                 type="submit" 
-                className="bg-amber-500 text-white transition-transform duration-300 hover:scale-110 hover:bg-amber-600" 
+                className="bg-[#26B170] text-white transition-transform duration-300 hover:scale-110 hover:bg-[#7ED348]" 
                 disabled={loading}
               >
                 {loading ? 'Logging in...' : 'Login'}
@@ -169,13 +207,42 @@ export const Login = () => {
             
             <div className="text-center text-sm">
               <span className="text-gray-600">Don't have an account? </span>
-              <Link to="/auth/signup" className="text-green-600 hover:underline">
+              <Link to="/auth/signup" className="text-[#009DD1] hover:underline">
                 Register
               </Link>
             </div>
           </form>
         </CardContent>
       </Card>
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-[#01377D] text-white py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <Activity className="w-8 h-8 text-[#d2ffb6]" />
+                <span className="text-xl font-bold">MediTrack</span>
+              </div>
+              <p className="text-[#97E7F5]">
+                Modern healthcare management system for better patient care and clinic operations.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-semibold mb-4">Contact</h3>
+              <ul className="space-y-2 text-[#97E7F5]">
+                <li>University Health Center</li>
+                <li>clinic@university.edu</li>
+                <li>(123) 456-7890</li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-[#009DD1] mt-8 pt-8 text-center text-[#97E7F5]">
+            <p>© 2025 MediTrack. All rights reserved.</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
